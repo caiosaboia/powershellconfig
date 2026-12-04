@@ -13,3 +13,10 @@ Thumbs.db
 Desktop.ini
 .vscode/
 .idea/
+*.bak
+
+# AI / Brain local artifacts
+.brain
+.brain/
+brain_artifacts/
+docs/brain_artifacts/
