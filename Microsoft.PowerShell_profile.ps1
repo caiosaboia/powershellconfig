@@ -64,22 +64,62 @@ function Invoke-CachedInit {
         }
     }
 
+    $writeCacheAtomic = {
+        param([string]$TargetPath, [scriptblock]$Gen)
+        $content = & $Gen
+        if (-not $content -or [string]::IsNullOrWhiteSpace($content)) { return $null }
+
+        $parseErrors = $null
+        [void][System.Management.Automation.Language.Parser]::ParseInput($content, [ref]$null, [ref]$parseErrors)
+        if ($parseErrors -and $parseErrors.Count -gt 0) {
+            return $null
+        }
+
+        $tmpFile = "$TargetPath.$PID.$([guid]::NewGuid().ToString('N')).tmp"
+        try {
+            [System.IO.File]::WriteAllText($tmpFile, $content, [System.Text.UTF8Encoding]::new($false))
+            Move-Item -Path $tmpFile -Destination $TargetPath -Force -ErrorAction Stop
+        } catch {
+            Remove-Item -Path $tmpFile -Force -ErrorAction SilentlyContinue
+        }
+        return $content
+    }
+
     if ($needsRefresh) {
         try {
-            $scriptContent = & $Generator
-            if ($scriptContent) {
-                Set-Content -Path $cacheFile -Value $scriptContent -Encoding utf8 -Force
-            }
+            [void](& $writeCacheAtomic $cacheFile $Generator)
         } catch {
             # Fallback seguro caso falhe gerar o cache
         }
     }
 
     if (Test-Path $cacheFile) {
-        . $cacheFile
-    } else {
-        & $Generator | Invoke-Expression
+        try {
+            . $cacheFile
+            return
+        } catch {
+            # Cache corrompido (ex: escrita parcial anterior): remove e regenera atomicamente
+            Remove-Item -Path $cacheFile -Force -ErrorAction SilentlyContinue
+            try {
+                $regenerated = & $writeCacheAtomic $cacheFile $Generator
+                if (Test-Path $cacheFile) {
+                    . $cacheFile
+                    return
+                }
+                if ($regenerated) {
+                    Invoke-Expression $regenerated
+                    return
+                }
+            } catch {}
+        }
     }
+
+    try {
+        $fallback = & $Generator
+        if ($fallback) {
+            Invoke-Expression $fallback
+        }
+    } catch {}
 }
 
 # Starship Prompt
