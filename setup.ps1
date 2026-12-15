@@ -170,5 +170,27 @@ if (Test-Path $cacheDir) {
     Remove-Item "$cacheDir\*.ps1" -Force -ErrorAction SilentlyContinue
 }
 
+# 8. Sincronizar Komorebi e WHKD
+Write-Host "`n[8/8] Sincronizando Komorebi e WHKD..." -ForegroundColor Yellow
+$komorebiDir = Join-Path $RepoRoot "komorebi"
+$komorebiMappings = @(
+    @{ Source = (Join-Path $komorebiDir "komorebi.json");     Target = (Join-Path $HOME "komorebi.json") },
+    @{ Source = (Join-Path $komorebiDir "applications.json"); Target = (Join-Path $HOME "applications.json") },
+    @{ Source = (Join-Path $komorebiDir "whkdrc");            Target = (Join-Path $HOME ".config\whkdrc") }
+)
+
+foreach ($item in $komorebiMappings) {
+    if (Test-Path -LiteralPath $item.Source) {
+        $targetParent = Split-Path -Path $item.Target -Parent
+        if (-not (Test-Path -LiteralPath $targetParent)) {
+            New-Item -ItemType Directory -Path $targetParent -Force | Out-Null
+        }
+        Copy-Item -LiteralPath $item.Source -Destination $item.Target -Force
+        Write-Host "Sincronizado: $($item.Target)" -ForegroundColor Green
+    } else {
+        Write-Warning "Arquivo de origem nao encontrado: $($item.Source)"
+    }
+}
+
 Write-Host "`n=== Setup concluido com sucesso! ===" -ForegroundColor Cyan
 Write-Host "Abra uma nova aba do terminal ou rode '. `$PROFILE' para testar." -ForegroundColor Gray

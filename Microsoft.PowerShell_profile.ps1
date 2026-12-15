@@ -482,3 +482,51 @@ function global:prompt {
     }
 }
 
+# ------------------------------------------------------------------------------
+# 11. Ativacao sob demanda do AMD Ryzen AI NPU (sem poluir PATH global no boot)
+# ------------------------------------------------------------------------------
+function global:Enter-RyzenAI {
+    <#
+    .SYNOPSIS
+        Ativa o ambiente Ryzen AI (1.9.0 com fallback para 1.7.1) apenas na sessao atual.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $candidates = @(
+        @{
+            Version  = '1.9.0'
+            Root     = 'C:\Program Files\RyzenAI\ryzen-ai-1.9.0'
+            Activate = 'C:\Program Files\RyzenAI\ryzen-ai-1.9.0\Scripts\Activate.ps1'
+        },
+        @{
+            Version  = '1.7.1'
+            Root     = 'C:\Program Files\RyzenAI\1.7.1'
+            Activate = 'C:\Program Files\RyzenAI\1.7.1\Scripts\Activate.ps1'
+        }
+    )
+
+    $selected = $null
+    foreach ($candidate in $candidates) {
+        if ((Test-Path -LiteralPath $candidate.Activate) -or (Test-Path -LiteralPath $candidate.Root)) {
+            $selected = $candidate
+            break
+        }
+    }
+
+    if (-not $selected) {
+        Write-Warning "Nenhuma instalacao do Ryzen AI encontrada em 'C:\Program Files\RyzenAI'."
+        return
+    }
+
+    $env:RYZEN_AI_INSTALLATION_PATH = $selected.Root
+    if (Test-Path -LiteralPath $selected.Activate) {
+        . $selected.Activate
+        Write-Host "Ryzen AI $($selected.Version) ativado na sessao atual ($($selected.Root))." -ForegroundColor Green
+    } else {
+        Write-Warning "RYZEN_AI_INSTALLATION_PATH definido para '$($selected.Root)', mas Activate.ps1 nao foi encontrado em '$($selected.Activate)'."
+    }
+}
+Set-Alias -Name npu -Value Enter-RyzenAI -Option AllScope -Scope Global -Force
+
+
